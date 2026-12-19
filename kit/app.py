@@ -12,7 +12,7 @@ from types import ModuleType
 
 from kit import html
 from kit.config import Config
-from kit.core import store
+from kit.core import library
 
 
 @dataclass
@@ -53,12 +53,12 @@ class App:
     def dispatch(self, request: Request) -> Response:
         request.menu = self.menu
         path = request.path.rstrip("/") or "/"
-        if path == "/":
-            return self.home(request)
-        feature = self.features.get(path.lstrip("/"))
-        if feature is None:
-            return html.page(request, "Page not found", "<p>This page does not exist.</p>", status=404)
         try:
+            if path == "/":
+                return self.home(request)
+            feature = self.features.get(path.lstrip("/"))
+            if feature is None:
+                return html.page(request, "Page not found", "<p>This page does not exist.</p>", status=404)
             return feature.handle(request)
         except Exception as error:  # An error shows a message. It does not stop the app.
             traceback.print_exc(file=sys.stderr)
@@ -66,10 +66,13 @@ class App:
             return html.page(request, "Something went wrong", body, status=500)
 
     def home(self, request: Request) -> Response:
-        library = store.load(request.config.data_dir, "library", {"documents": []})
-        count = len(library.get("documents", []))
+        if request.method == "POST":
+            library.ingest(request.config.data_dir, request.config.library_dir)
+            return Response(status=303, headers={"Location": "/"})
+        count = len(library.list_all(request.config.data_dir))
         body = (
-            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p></div>'
+            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p>'
+            '<form method="post" action="/"><button type="submit">Ingest</button></form></div>'
             "<p>Each feature in the menu is one card from BACKLOG.md. "
             'See <a href="/help">Help</a> for how to add a feature.</p>'
         )

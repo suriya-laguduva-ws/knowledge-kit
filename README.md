@@ -21,6 +21,9 @@ This is the capstone project for the workshop "A 2-Hour Speedrun of Yegge's 8 Le
 
 If port 8000 is in use, run `python -m kit --port 8001`.
 
+Put UTF-8 `.md` or `.txt` notes in `library/` or its subfolders, then click **Ingest** on the home page.
+The count updates after ingestion. Clicking **Ingest** again updates existing entries without creating duplicates.
+
 ## Run the tests
 
 ```bash
