@@ -8,5 +8,16 @@ def split_passages(text: str, size: int = SIZE, overlap: int = OVERLAP) -> list[
     """Split text into passages of a maximum of `size` words.
 
     Each passage after the first starts with the last `overlap` words of the passage before it.
+    Raises ValueError unless 0 <= overlap < size.
     """
-    raise NotImplementedError("Card C01: write this function at level 1.")
+    if overlap < 0 or overlap >= size:
+        raise ValueError("overlap must be non-negative and less than size")
+
+    words = text.split()
+    passages = []
+    for start in range(0, len(words), size - overlap):
+        end = start + size
+        passages.append(" ".join(words[start:end]))
+        if end >= len(words):
+            break
+    return passages
