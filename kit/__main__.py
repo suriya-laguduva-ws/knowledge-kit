@@ -52,6 +52,9 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    from kit.core import library
+
+    library.ensure_citations(config.library_dir, config.data_dir)
     port = args.port or config.port
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(), config))

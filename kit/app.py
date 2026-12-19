@@ -52,6 +52,7 @@ class App:
 
     def dispatch(self, request: Request) -> Response:
         request.menu = self.menu
+        self.ensure_citations(request)
         path = request.path.rstrip("/") or "/"
         try:
             if path == "/":
@@ -64,6 +65,12 @@ class App:
             traceback.print_exc(file=sys.stderr)
             body = f'<p class="error">{html.escape(f"{type(error).__name__}: {error}")}</p>'
             return html.page(request, "Something went wrong", body, status=500)
+
+    def ensure_citations(self, request: Request) -> None:
+        """Re-ingest old library data that has no citation fields."""
+        from kit.core import library
+
+        library.ensure_citations(request.config.library_dir, request.config.data_dir)
 
     def home(self, request: Request) -> Response:
         if request.method == "POST":

@@ -1,9 +1,10 @@
-"""Search indexed passages."""
+"""Search indexed passages and display their citations."""
 
 from kit import html
 from kit.core.search import search
 
 TITLE = "Search"
+ORDER = 20
 
 
 def handle(request):
@@ -13,7 +14,7 @@ def handle(request):
             '<form method="get" action="/search">'
             '<label for="q">Query</label><input id="q" name="q" type="text">'
             '<button type="submit">Search</button></form>'
-            '<p>Type a query</p>'
+            "<p>Type a query</p>"
         )
         return html.page(request, TITLE, body)
 
@@ -27,10 +28,14 @@ def handle(request):
         body += "<p>No results</p>"
     else:
         for result in results:
+            citation = result["title"]
+            if result["section"]:
+                citation += f' > {result["section"]}'
+            citation += f', line {result["line"]}'
             body += (
                 '<article class="card">'
                 f'<h2>{html.escape(result["title"])}</h2>'
-                f'<p class="cite">Score: {result["score"]:.3f}</p>'
+                f'<p class="cite">{html.escape(citation)} | Score: {result["score"]:.3f}</p>'
                 f'<p>{html.escape(result["passage"])}</p>'
                 "</article>"
             )

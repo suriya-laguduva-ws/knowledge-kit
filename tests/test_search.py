@@ -59,13 +59,14 @@ class SearchTest(unittest.TestCase):
         self.assertIn("Type a query", self.get("/search").body)
         self.assertIn("No results", self.get("/search", q="volcano").body)
 
-    def test_search_page_shows_escaped_results_and_scores(self):
-        self.add_document("unsafe.md", "<script>searchable</script>")
+    def test_search_page_shows_escaped_results_and_citations(self):
+        self.add_document("unsafe.md", "# Unsafe\n<script>searchable</script>")
 
         response = self.get("/search", q="searchable")
 
         self.assertEqual(response.status, 200)
         self.assertIn("Score:", response.body)
+        self.assertIn("Unsafe &gt; Unsafe, line 1", response.body)
         self.assertIn("&lt;script&gt;searchable&lt;/script&gt;", response.body)
         self.assertNotIn("<script>searchable</script>", response.body)
 

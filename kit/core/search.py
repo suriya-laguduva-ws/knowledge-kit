@@ -13,121 +13,18 @@ from kit.core import library
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 _STOP_WORDS = frozenset(
     {
-        "a",
-        "about",
-        "after",
-        "again",
-        "all",
-        "also",
-        "am",
-        "an",
-        "and",
-        "any",
-        "are",
-        "as",
-        "at",
-        "be",
-        "because",
-        "been",
-        "before",
-        "being",
-        "between",
-        "both",
-        "but",
-        "by",
-        "can",
-        "could",
-        "did",
-        "do",
-        "does",
-        "doing",
-        "down",
-        "during",
-        "each",
-        "few",
-        "for",
-        "from",
-        "further",
-        "had",
-        "has",
-        "have",
-        "having",
-        "he",
-        "her",
-        "here",
-        "hers",
-        "him",
-        "his",
-        "how",
-        "i",
-        "if",
-        "in",
-        "into",
-        "is",
-        "it",
-        "its",
-        "itself",
-        "just",
-        "me",
-        "more",
-        "most",
-        "my",
-        "no",
-        "nor",
-        "not",
-        "of",
-        "on",
-        "once",
-        "only",
-        "or",
-        "other",
-        "our",
-        "ours",
-        "out",
-        "over",
-        "own",
-        "same",
-        "she",
-        "should",
-        "so",
-        "some",
-        "such",
-        "than",
-        "that",
-        "the",
-        "their",
-        "theirs",
-        "them",
-        "themselves",
-        "then",
-        "there",
-        "these",
-        "they",
-        "this",
-        "those",
-        "through",
-        "to",
-        "too",
-        "under",
-        "until",
-        "up",
-        "very",
-        "was",
-        "we",
-        "were",
-        "what",
-        "when",
-        "where",
-        "which",
-        "while",
-        "who",
-        "whom",
-        "why",
-        "will",
-        "with",
-        "would",
-        "you",
-        "your",
+        "a", "about", "after", "again", "all", "also", "am", "an", "and", "any",
+        "are", "as", "at", "be", "because", "been", "before", "being", "between",
+        "both", "but", "by", "can", "could", "did", "do", "does", "doing", "down",
+        "during", "each", "few", "for", "from", "further", "had", "has", "have",
+        "having", "he", "her", "here", "hers", "him", "his", "how", "i", "if", "in",
+        "into", "is", "it", "its", "itself", "just", "me", "more", "most", "my",
+        "no", "nor", "not", "of", "on", "once", "only", "or", "other", "our",
+        "ours", "out", "over", "own", "same", "she", "should", "so", "some", "such",
+        "than", "that", "the", "their", "theirs", "them", "themselves", "then",
+        "there", "these", "they", "this", "those", "through", "to", "too", "under",
+        "until", "up", "very", "was", "we", "were", "what", "when", "where", "which",
+        "while", "who", "whom", "why", "will", "with", "would", "you", "your",
     }
 )
 _K1 = 1.5
@@ -138,8 +35,11 @@ _MAX_RESULTS = 10
 class SearchResult(TypedDict):
     document_id: str
     title: str
+    path: str
     score: float
     passage: str
+    section: str
+    line: int
 
 
 def _terms(text: str) -> list[str]:
@@ -153,11 +53,12 @@ def search(data_dir: str | Path, query: str, limit: int = _MAX_RESULTS) -> list[
     if not query_terms or result_limit <= 0:
         return []
 
-    passages = [
-        (document["id"], document["title"], passage, Counter(_terms(passage)))
-        for document in library.list_all(data_dir)
-        for passage in document["passages"]
-    ]
+    passages = []
+    for document in library.list_all(data_dir):
+        for passage in document["passages"]:
+            text = passage["text"] if isinstance(passage, dict) else passage
+            frequencies = Counter(_terms(text))
+            passages.append((document, passage, text, frequencies))
     if not passages:
         return []
 
@@ -169,7 +70,7 @@ def search(data_dir: str | Path, query: str, limit: int = _MAX_RESULTS) -> list[
     passage_count = len(passages)
 
     results: list[SearchResult] = []
-    for document_id, title, passage, frequencies in passages:
+    for document, passage, text, frequencies in passages:
         length = sum(frequencies.values())
         score = 0.0
         for term in sorted(query_terms):
@@ -183,7 +84,15 @@ def search(data_dir: str | Path, query: str, limit: int = _MAX_RESULTS) -> list[
             score += inverse_frequency * frequency * (_K1 + 1) / denominator
         if score > 0:
             results.append(
-                {"document_id": document_id, "title": title, "score": score, "passage": passage}
+                {
+                    "document_id": document["id"],
+                    "title": document["title"],
+                    "path": document["path"],
+                    "score": score,
+                    "passage": text,
+                    "section": passage.get("section", "") if isinstance(passage, dict) else "",
+                    "line": passage.get("line", 1) if isinstance(passage, dict) else 1,
+                }
             )
 
     results.sort(key=lambda result: result["score"], reverse=True)

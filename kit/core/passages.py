@@ -10,14 +10,23 @@ def split_passages(text: str, size: int = SIZE, overlap: int = OVERLAP) -> list[
     Each passage after the first starts with the last `overlap` words of the passage before it.
     Raises ValueError unless 0 <= overlap < size.
     """
-    if overlap < 0 or overlap >= size:
-        raise ValueError("overlap must be non-negative and less than size")
+    if size <= 0:
+        raise ValueError("size must be greater than zero")
+    if overlap < 0:
+        raise ValueError("overlap must not be negative")
+    if overlap >= size:
+        raise ValueError("overlap must be less than size")
 
     words = text.split()
+    if not words:
+        return []
+
     passages = []
-    for start in range(0, len(words), size - overlap):
-        end = start + size
+    start = 0
+    while start < len(words):
+        end = min(start + size, len(words))
         passages.append(" ".join(words[start:end]))
-        if end >= len(words):
+        if end == len(words):
             break
+        start = end - overlap
     return passages

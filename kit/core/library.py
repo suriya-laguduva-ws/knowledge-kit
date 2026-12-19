@@ -8,14 +8,21 @@ from threading import Lock
 from typing import TypedDict
 
 from kit.core import store
-from kit.core.passages import split_passages
+from kit.core.passages import OVERLAP, SIZE, split_passages
+
+
+class Passage(TypedDict):
+    text: str
+    document_id: str
+    section: str
+    line: int
 
 
 class Document(TypedDict):
     id: str
     title: str
     path: str
-    passages: list[str]
+    passages: list[Passage]
 
 
 _WRITE_LOCK = Lock()
@@ -48,13 +55,57 @@ def _title(text: str, fallback: str) -> str:
     return fallback
 
 
+def _word_lines(text: str) -> list[int]:
+    line = 1
+    line_start = 0
+    lines = []
+    for match in re.finditer(r"\S+", text):
+        while line_start < match.start():
+            newline = text.find("\n", line_start, match.start())
+            if newline == -1:
+                break
+            line += 1
+            line_start = newline + 1
+        lines.append(line)
+    return lines
+
+
+def _section_for_line(text: str, line_number: int) -> str:
+    section = ""
+    for number, line in enumerate(text.splitlines(), start=1):
+        if number > line_number:
+            break
+        match = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if match:
+            section = match.group(1).strip()
+    return section
+
+
+def _passages(text: str, document_id: str) -> list[Passage]:
+    words = text.split()
+    word_lines = _word_lines(text)
+    indexed = []
+    for start, passage in zip(range(0, len(words), SIZE - OVERLAP), split_passages(text)):
+        line = word_lines[start] if start < len(word_lines) else 1
+        indexed.append(
+            {
+                "text": passage,
+                "document_id": document_id,
+                "section": _section_for_line(text, line),
+                "line": line,
+            }
+        )
+    return indexed
+
+
 def _read(path: Path) -> Document:
     text = path.read_text(encoding="utf-8-sig")
+    document_id = hashlib.sha256(os.path.normcase(str(path)).encode("utf-8")).hexdigest()
     return {
-        "id": hashlib.sha256(os.path.normcase(str(path)).encode("utf-8")).hexdigest(),
+        "id": document_id,
         "title": _title(text, path.name),
         "path": str(path),
-        "passages": split_passages(text),
+        "passages": _passages(text, document_id),
     }
 
 
@@ -97,8 +148,7 @@ def _raise_scan_error(error: OSError) -> None:
     raise error
 
 
-def ingest(data_dir: str | Path, library_dir: str | Path) -> None:
-    """Index UTF-8 Markdown and text notes under the configured library folder."""
+def _scan(library_dir: str | Path) -> list[Document]:
     root = Path(library_dir).resolve(strict=True)
     documents = []
     for folder, subfolders, files in os.walk(root, onerror=_raise_scan_error):
@@ -109,4 +159,30 @@ def ingest(data_dir: str | Path, library_dir: str | Path) -> None:
                 source = path.resolve(strict=True)
                 if source.is_relative_to(root) and source.is_file():
                     documents.append(_read(source))
-    _upsert(data_dir, documents)
+    return documents
+
+
+def ingest(data_dir: str | Path, library_dir: str | Path) -> None:
+    """Index supported notes under the configured library folder."""
+    _upsert(data_dir, _scan(library_dir))
+
+
+def reingest(data_dir: str | Path, library_dir: str | Path) -> dict:
+    """Replace the indexed library with the current supported files."""
+    documents = _scan(library_dir)
+    with _WRITE_LOCK:
+        store.save(data_dir, "library", {"documents": documents})
+    return {"documents": documents}
+
+
+def ensure_citations(library_dir: str | Path, data_dir: str | Path) -> dict:
+    """Re-ingest stored documents that predate citation metadata."""
+    library_data = store.load(data_dir, "library", {"documents": []})
+    documents = library_data.get("documents", [])
+    needs_ingest = any(
+        not isinstance(passage, dict)
+        or not {"document_id", "section", "line", "text"} <= set(passage)
+        for document in documents
+        for passage in document.get("passages", [])
+    )
+    return reingest(data_dir, library_dir) if needs_ingest else library_data
