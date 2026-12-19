@@ -1,5 +1,5 @@
 {
-  "agent_command": ["{python}", "-m", "kit.testing.fake_agent"],
+  "agent_command": ["{copilot}", "-p", "{prompt}"],
   "agent_timeout": 120,
   "harness_command": ["{python}", "-m", "harness.fake_coder"],
   "harness_timeout": 900,
