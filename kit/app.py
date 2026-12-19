@@ -12,6 +12,7 @@ from types import ModuleType
 
 from kit import html
 from kit.config import Config
+from kit.core import library as library_core
 from kit.core import store
 
 
@@ -66,10 +67,13 @@ class App:
             return html.page(request, "Something went wrong", body, status=500)
 
     def home(self, request: Request) -> Response:
+        if request.method == "POST":
+            library_core.add(request.config)
         library = store.load(request.config.data_dir, "library", {"documents": []})
         count = len(library.get("documents", []))
         body = (
-            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p></div>'
+            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p>'
+            '<form method="post"><button type="submit">Ingest</button></form></div>'
             "<p>Each feature in the menu is one card from BACKLOG.md. "
             'See <a href="/help">Help</a> for how to add a feature.</p>'
         )

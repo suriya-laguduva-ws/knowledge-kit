@@ -28,8 +28,9 @@ class AppTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def get(self, app, path, **query):
+        method = query.pop("method", "GET")
         with contextlib.redirect_stderr(io.StringIO()):  # Keep the error tracebacks out of the test output.
-            return app.dispatch(Request(method="GET", path=path, query=query, config=self.config))
+            return app.dispatch(Request(method=method, path=path, query=query, config=self.config))
 
     def test_home_shows_zero_documents_for_an_empty_library(self):
         response = self.get(App(features=[]), "/")
@@ -39,6 +40,19 @@ class AppTest(unittest.TestCase):
     def test_home_shows_the_document_count(self):
         store.save(self.config.data_dir, "library", {"documents": [{"id": "a"}, {"id": "b"}]})
         self.assertIn("2 documents", self.get(App(features=[]), "/").body)
+
+    def test_home_has_ingest_button(self):
+        body = self.get(App(features=[]), "/").body
+        self.assertIn("Ingest", body)
+        self.assertIn("<form method=\"post\"", body)
+
+    def test_post_home_ingests_the_library_folder(self):
+        self.config.library_dir.mkdir()
+        (self.config.library_dir / "note.md").write_text("# Note\nText.", encoding="utf-8")
+
+        response = self.get(App(features=[]), "/", method="POST")
+
+        self.assertIn("1 documents", response.body)
 
     def test_menu_has_a_link_to_each_feature(self):
         app = App(features=[feature("tags", "Tags", lambda request: Response(body="tags"))])
