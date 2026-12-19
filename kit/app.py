@@ -52,6 +52,7 @@ class App:
 
     def dispatch(self, request: Request) -> Response:
         request.menu = self.menu
+        self.ensure_citations(request)
         path = request.path.rstrip("/") or "/"
         if path == "/":
             return self.home(request)
@@ -65,11 +66,18 @@ class App:
             body = f'<p class="error">{html.escape(f"{type(error).__name__}: {error}")}</p>'
             return html.page(request, "Something went wrong", body, status=500)
 
+    def ensure_citations(self, request: Request) -> None:
+        """Re-ingest old library data that has no citation fields."""
+        from kit.core import library
+
+        library.ensure_citations(request.config.library_dir, request.config.data_dir)
+
     def home(self, request: Request) -> Response:
         library = store.load(request.config.data_dir, "library", {"documents": []})
         count = len(library.get("documents", []))
         body = (
-            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p></div>'
+            f'<div class="card"><p><strong>{count} documents</strong> in your library.</p>'
+            '<form method="post" action="/ingest"><button type="submit">Ingest</button></form></div>'
             "<p>Each feature in the menu is one card from BACKLOG.md. "
             'See <a href="/help">Help</a> for how to add a feature.</p>'
         )
