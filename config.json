@@ -1,7 +1,7 @@
 {
   "agent_command": ["copilot", "--silent"],
   "agent_timeout": 120,
-  "harness_command": ["{python}", "-m", "harness.fake_coder"],
+  "harness_command": ["copilot", "-p", "{prompt}", "--model", "claude-sonnet-5.5", "--reasoning-effort", "high", "--allow-tool", "write, shell(python:*), shell(python3:*)", "--deny-tool", "shell(git push)"],
   "harness_timeout": 900,
   "data_dir": "data",
   "library_dir": "library",
